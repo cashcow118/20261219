@@ -28,4 +28,4 @@
 - Do not manufacture activity, claim merges not obtained, or submit code without permission.
 
 ## Completion status
-Initial dev build only. No historical or live-market financial performance has been validated. No dashboard or automatic orders. No external PR submitted. Public license pending.
+Initial dev build only. No historical or live-market financial performance has been validated. Experimental local dashboard and Windows scheduler added. Live API validation pending. No automatic orders. No external PR submitted. Public license pending.

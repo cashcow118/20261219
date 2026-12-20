@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0.dev2 — evening research preview
+- KIS adapter, SQLite snapshots, two KST evaluations and local Korean dashboard.
+- Windows scheduler setup and private credential storage. Broker validation pending.
+
 ## 0.1.0.dev1 — initial development snapshot
 - CSV-based point-in-time research engine.
 - Eight-category score intervals, alternative technical routes, risk/quality gates.
