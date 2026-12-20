@@ -1,0 +1,8 @@
+# Changelog
+
+## 0.1.0.dev1 — initial development snapshot
+- CSV-based point-in-time research engine.
+- Eight-category score intervals, alternative technical routes, risk/quality gates.
+- Zero-or-one selection; incomplete and exact tie cases block.
+- Synthetic demo generator, CLI report and regression tests.
+- Data-source feasibility review and explicit provisional thresholds.
