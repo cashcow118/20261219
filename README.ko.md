@@ -1,4 +1,6 @@
 # KStock-Lab 한국 주식 종가베팅 연구 엔진
+[키움증권 REST API 설치 및 연결 안내](docs/kiwoom.ko.md)
+
 
 [4단계 Windows 설치 · 실시간 연동 · 대시보드](docs/live.ko.md)
 

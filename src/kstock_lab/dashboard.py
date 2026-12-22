@@ -30,7 +30,7 @@ def panel(report):
         reasons = r["missing"]+r["excluded_reasons"]+r["watch_reasons"]
         detail = " · ".join(REASONS.get(k,k) for k in reasons)
         scores = " / ".join(f'{CATEGORIES[k]} {v["lower"]}–{v["upper"]}' for k,v in r["categories"].items())
-        info = [detail,scores,extra.get("headline",""),extra.get("quote_at","")]
+        info = [detail,scores,extra.get("headline",""),extra.get("source",""),extra.get("quote_at","")]
         html += '<tr><td><details><summary>'+escape(r["name"]+' '+r["symbol"])+'</summary><p>'+ '<br>'.join(escape(t) for t in info if t)+'</p></details></td>'
         status = "★ 선정" if r["selected"] else LABELS[r["status"]]
         pct = fmt(n.get("premium_pct"),"+.2f")

@@ -95,7 +95,8 @@ def tick(code, base, quote):
     price,bid,ask = num(p,"stck_prpr"),num(book,"bidp1"),num(book,"askp1")
     if min(price,bid,ask,value)<=0 or ask<bid or base<0:
         raise ValueError("invalid NXT snapshot")
-    return Nxt(code,at,"KIS NX since 16:01",price,value,bid,ask)
+    source = "Kiwoom NX since 16:01" if quote.get("provider")=="kiwoom" else "KIS NX since 16:01"
+    return Nxt(code,at,source,price,value,bid,ask)
 
 def daily(code, facts, sessions):
     rows = {r["stck_bsop_date"]:r for r in facts["chart"] if r.get("stck_bsop_date")}
@@ -108,7 +109,8 @@ def daily(code, facts, sessions):
         if not 0<b.low<=min(b.open,b.close)<=max(b.open,b.close)<=b.high or min(b.turnover,b.volume)<=0:
             raise ValueError("bad daily bar")
         history.append(Daily(code,datetime.strptime(day,"%Y%m%d").date(),
-                             datetime.fromisoformat(facts["at"]),"KIS J adjusted",b))
+                             datetime.fromisoformat(facts["at"]),
+                             "Kiwoom KRX adjusted" if facts.get("provider")=="kiwoom" else "KIS J adjusted",b))
     if history[-1].bar.close!=num(facts["p"],"stck_prpr"):
         raise ValueError("close mismatch")
     return history

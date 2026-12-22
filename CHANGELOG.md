@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0.dev3 — Kiwoom preview
+- Add Kiwoom REST, OpenDART title screening and separate Windows schedule and storage.
+- Verified against test fixtures only. No orders.
+
 ## 0.1.0.dev2 — evening research preview
 - KIS adapter, SQLite snapshots, two KST evaluations and local Korean dashboard.
 - Windows scheduler setup and private credential storage. Broker validation pending.

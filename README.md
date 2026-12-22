@@ -24,7 +24,7 @@ To research actual candidates, provide appropriately licensed, time-stamped inpu
 
 ## Scope and safety
 - Score weights recovered from the project brief; sub-criteria and thresholds are provisional.
-- Optional read-only KIS integration and local dashboard are experimental. See [Windows setup](docs/live.ko.md). No historical NXT backtest yet.
+- Optional read-only [Kiwoom integration](docs/kiwoom.ko.md), KIS integration and local dashboard are experimental. See [Windows setup](docs/live.ko.md). No historical NXT backtest yet.
 - Scoring is **not calibrated probability**, and selection is not an order recommendation.
 - Missing evidence produces score bounds and blocks selection; exact top ties yield no selection.
 - No proprietary market data, secrets, or personal portfolios should be committed.

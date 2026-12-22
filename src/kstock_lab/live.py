@@ -8,7 +8,7 @@ import sqlite3
 import time
 from statistics import mean
 import yaml
-from . import kis
+from . import kis, kiwoom
 from .data import Context, KST, timestamp
 from .engine import screen
 from .dashboard import publish
@@ -81,10 +81,16 @@ def analyze(names, facts, ticks, cutoff, cfg):
                 sector = sectors[p["bstp_kor_isnm"]]
                 fields.update(market_return_pct=market,sector_return_pct=mean(sector) if len(sector)>1 else None,
                               nxt_eligible=True if seq else None)
-                if not isinstance(v["news"],list) or not v["news"]:
-                    raise ValueError("invalid news")
-                event,risk,title = kis.news_signal(code,v)
+                if v.get("provider")=="kiwoom":
+                    if v["news"] is None:
+                        info["headline"]="OpenDART 자료 없음 · 선정 보류"
+                    event,risk,title = kiwoom.signal(code,v)
+                else:
+                    if not isinstance(v["news"],list) or not v["news"]:
+                        raise ValueError("invalid news")
+                    event,risk,title = kis.news_signal(code,v)
                 info["headline"] = title
+                info["source"] = event.get("catalyst_source","")
                 fields.update(event)
                 flags = [p[k] for k in ("temp_stop_yn","invt_caful_yn","sltr_yn","mang_issu_cls_code")]
                 if any(x not in ("Y","N") for x in flags) or not p["mrkt_warn_cls_code"]:
@@ -92,7 +98,8 @@ def analyze(names, facts, ticks, cutoff, cfg):
                 fields["risk_blocked"] = risk or "Y" in flags or p["mrkt_warn_cls_code"]!="00"
             except ERRORS:
                 fields["risk_blocked"] = None
-        contexts.append(Context(code,cutoff.date(),min(stamp,cutoff),"KIS REST",fields))
+        contexts.append(Context(code,cutoff.date(),min(stamp,cutoff),
+                                "Kiwoom REST" if v and v.get("provider")=="kiwoom" else "KIS REST",fields))
     report = screen(bars,contexts,all_ticks,cutoff,cfg,"research")
     for r in report["results"]:
         r["live"] = extra[r["symbol"]]
@@ -121,6 +128,8 @@ def run_slot(db, api, names, cutoff):
         report = build(db,names,cutoff)
         record(db,day,slot,"report",report)
         return
+    if isinstance(api,kiwoom.Client):
+        api.prepare(action,day)
     cached = read(db,day,slot)
     for code in names:
         if code in cached:
@@ -141,25 +150,28 @@ def run_slot(db, api, names, cutoff):
         except ERRORS as exc:
             print(slot,code,type(exc).__name__,flush=True)
 
-def display(db,day,status):
+def display(db,day,status,output):
     reports = [r for slot in ("1940","1900") for r in read(db,day,slot).values()]
-    publish(OUT/"dashboard.html",reports,day+" · "+status)
+    publish(output/"dashboard.html",reports,("키움 REST · " if output.name=="kiwoom" else "KIS · ")+day+" · "+status)
 
-def run():
-    OUT.mkdir(exist_ok=True)
-    db = connect(OUT/"market.sqlite")
+def run(provider="kis"):
+    output = OUT/"kiwoom" if provider=="kiwoom" else OUT
+    output.mkdir(parents=True,exist_ok=True)
+    db = connect(output/"market.sqlite")
+    def show(status):
+        display(db,day,status,output)
     today = kis.now()
     day = today.strftime("%Y%m%d")
-    display(db,day,"연결 확인 중")
+    show("연결 확인 중")
     if today.weekday()>=5:
-        display(db,day,"주말 · 분석 없음")
+        show("주말 · 분석 없음")
         db.close()
         return
     try:
-        api = kis.Client()
+        api = kiwoom.Client() if provider=="kiwoom" else kis.Client()
         calendar = api.calendar(day)
         if calendar[day] == "N":
-            display(db,day,"휴장일 · 분석 없음")
+            show("당일 거래 미확인 · 분석 없음" if provider=="kiwoom" else "휴장일 · 분석 없음")
             return
         if calendar[day]!="Y":
             raise ValueError("unconfirmed session")
@@ -171,7 +183,7 @@ def run():
             target = datetime.strptime(day+slot,"%Y%m%d%H%M").replace(tzinfo=KST)
             if (kis.now()-target).total_seconds()>=60:
                 continue
-            display(db,day,"다음 작업 "+slot[:2]+":"+slot[2:]+" 대기")
+            show("다음 작업 "+slot[:2]+":"+slot[2:]+" 대기")
             while (delay:=(target-kis.now()).total_seconds())>0:
                 time.sleep(min(delay,15))
             if (kis.now()-target).total_seconds()>=60:
@@ -184,10 +196,10 @@ def run():
                 print(slot,type(exc).__name__,flush=True)
                 if action=="report":
                     record(db,day,slot,"report",dict(as_of=target.isoformat(),results=[],reason="data failure",selected=None))
-            display(db,day,slot+" 처리 완료")
-        display(db,day,"오늘 일정 종료 · 관측 누락 시 선정 보류")
+            show(slot+" 처리 완료")
+        show("오늘 일정 종료 · 관측 누락 시 선정 보류")
     except Exception as exc:
-        display(db,day,"수집 중단 · 인증, 네트워크 및 데이터 형식 확인 ("+type(exc).__name__+")")
+        show("수집 중단 · 인증, 네트워크 및 데이터 형식 확인 ("+type(exc).__name__+")")
         return 1
     finally:
         db.close()
@@ -197,11 +209,25 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--demo",action="store_true")
     parser.add_argument("--check",action="store_true")
+    parser.add_argument("--provider",choices=["kis","kiwoom"],default="kis")
     args = parser.parse_args()
+    provider = args.provider
     if args.check:
         try:
-            api = kis.Client()
+            api = kiwoom.Client() if provider=="kiwoom" else kis.Client()
             day = kis.now().strftime("%Y%m%d")
+            if provider=="kiwoom":
+                api.refresh()
+                names = kis.members()
+                if not set(names).issubset(api.info):
+                    raise ValueError("KOSPI100 code mismatch")
+                api.chart("005930",day)[0]["dt"]
+                print("Kiwoom OK: authentication, KOSPI100 and KRX chart. NXT not tested.")
+                if kiwoom.disclosures(day) is None:
+                    print("Missing DART_API_KEY. Collection only; selection disabled.")
+                    return 2
+                print("OpenDART OK.")
+                return 0
             if api.calendar(day)[day] not in ("Y","N"):
                 raise ValueError("calendar")
             names = kis.members()
@@ -211,16 +237,16 @@ def main():
             print("OK: authentication, calendar, KOSPI100 membership and KRX price. Evening data not tested.")
             return 0
         except Exception as exc:
-            print("Check failed:",type(exc).__name__,"- verify KIS credentials, network and provider format.")
+            print("Check failed:",type(exc).__name__,"- verify provider credentials, network and provider format.")
             return 1
     if args.demo:
-        OUT.mkdir(exist_ok=True)
+        OUT.mkdir(parents=True,exist_ok=True)
         report = json.loads((OUT/"demo.json").read_text(encoding="utf-8"))
         if report["mode"]!="demo":
             raise ValueError("expected demo")
         publish(OUT/"demo.html",[report],"가상 종목으로 만든 예시입니다.",True)
         return 0
-    return run()
+    return run(provider)
 
 if __name__=="__main__":
     raise SystemExit(main())

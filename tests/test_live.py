@@ -125,3 +125,16 @@ class LiveTests(unittest.TestCase):
             api.return_value.calendar.return_value={"20261218":"Y"}
             self.assertEqual(live.run(),0)
         self.assertEqual(calls,["1601","1825","1847","1856","1900","1927","1936","1940"])
+
+    def test_kiwoom_pipeline(self):
+        with self.db:
+            self.db.execute("DELETE FROM samples WHERE slot='1847'")
+        for code,g,c in zip(self.names,"XXY",[11030,10960,10800]):
+            v=sample(code,g,c)
+            v["provider"]="kiwoom"
+            v["news"][0]["receipt"]="20261218000001"
+            live.record(self.db,"20261218","1847",code,v)
+        report=self.scan()
+        self.assertEqual(report["selected"],"000001")
+        self.assertEqual(report["results"][0]["provenance"]["context_source"],"Kiwoom REST")
+        self.assertIn("dart.fss.or.kr",dashboard.render([report],"ok"))
